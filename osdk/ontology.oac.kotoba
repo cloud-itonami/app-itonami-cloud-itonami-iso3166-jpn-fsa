@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-jpn-fsa
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.jpnfsafinancialcompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-jpn-fsa")
+  (:iri-base "https://itonami.cloud/ns/jpn-fsa-financial-compliance#")
+
+  (class :jpn-fsa-financial-compliance/RegulatoryObligation
+    (:extends [:kotoba/Resource])
+    (:implements [:jpn-fsa-financial-compliance/DomainGovernedArtifact])
+    (:primary-key :jpn-fsa-financial-compliance/entityId)
+    (:required [:jpn-fsa-financial-compliance/entityId :jpn-fsa-financial-compliance/obligationCode :jpn-fsa-financial-compliance/statuteReference :jpn-fsa-financial-compliance/severityLevel :jpn-fsa-financial-compliance/isActive :jpn-fsa-financial-compliance/lastReviewedAt])
+    (:invariant "obligationCode must be non-empty AND statuteReference must match pattern AND severityLevel is between 1 and 5 AND isActive can only be true")
+    (:meaning "Ensures that every regulatory obligation is tied to a valid statute reference and has a defined severity level before activation."))
+
+  (class :jpn-fsa-financial-compliance/ComplianceAssessment
+    (:extends [:kotoba/Resource])
+    (:implements [:jpn-fsa-financial-compliance/DomainGovernedArtifact])
+    (:primary-key :jpn-fsa-financial-compliance/entityId)
+    (:required [:jpn-fsa-financial-compliance/entityId :jpn-fsa-financial-compliance/assessmentId :jpn-fsa-financial-compliance/overallScore :jpn-fsa-financial-compliance/findingsCount :jpn-fsa-financial-compliance/isRemediationRequired :jpn-fsa-financial-compliance/assessmentDate])
+    (:invariant "isRemediationRequired == true implies findingsCount > 0 AND at least one linked RegulatoryFinding has isResolved == false")
+    (:meaning "Guarantees that an assessment cannot be marked as requiring remediation unless it has at least one unresolved finding."))
+
+  (class :jpn-fsa-financial-compliance/PaymentServiceOperator
+    (:extends [:kotoba/Resource])
+    (:implements [:jpn-fsa-financial-compliance/DomainGovernedArtifact])
+    (:primary-key :jpn-fsa-financial-compliance/entityId)
+    (:required [:jpn-fsa-financial-compliance/entityId :jpn-fsa-financial-compliance/operatorName :jpn-fsa-financial-compliance/registrationType :jpn-fsa-financial-compliance/licenseNumber :jpn-fsa-financial-compliance/isActive :jpn-fsa-financial-compliance/registrationDate])
+    (:invariant "isActive == true implies licenseNumber is non-empty AND registrationDate is not null")
+    (:meaning "Enforces the lifecycle state machine for operator registration — an operator cannot be active without a valid license number."))
+
+  (class :jpn-fsa-financial-compliance/RegulatoryFinding
+    (:extends [:kotoba/Resource])
+    (:implements [:jpn-fsa-financial-compliance/DomainGovernedArtifact])
+    (:primary-key :jpn-fsa-financial-compliance/entityId)
+    (:required [:jpn-fsa-financial-compliance/entityId :jpn-fsa-financial-compliance/findingCode :jpn-fsa-financial-compliance/description :jpn-fsa-financial-compliance/riskRating :jpn-fsa-financial-compliance/isResolved :jpn-fsa-financial-compliance/detectedAt])
+    (:invariant "isImmutable == true implies recordedAt is not null AND no subsequent update is permitted")
+    (:meaning "Prevents modification of audit entries once they are sealed, preserving the integrity of the compliance audit trail."))
+
+  (class :jpn-fsa-financial-compliance/GovernancePolicy
+    (:extends [:kotoba/Resource])
+    (:implements [:jpn-fsa-financial-compliance/DomainGovernedArtifact])
+    (:primary-key :jpn-fsa-financial-compliance/entityId)
+    (:required [:jpn-fsa-financial-compliance/entityId :jpn-fsa-financial-compliance/policyCode :jpn-fsa-financial-compliance/policyTitle :jpn-fsa-financial-compliance/version :jpn-fsa-financial-compliance/isMandatory :jpn-fsa-financial-compliance/effectiveDate])
+    (:invariant "isMandatory == true implies effectiveDate is not null AND version matches semver pattern")
+    (:meaning "Ensures that governance policies follow semantic versioning and cannot be marked mandatory before their effective date."))
+
+  (class :jpn-fsa-financial-compliance/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:jpn-fsa-financial-compliance/DomainGovernedArtifact])
+    (:primary-key :jpn-fsa-financial-compliance/entityId)
+    (:required [:jpn-fsa-financial-compliance/entityId :jpn-fsa-financial-compliance/entryId :jpn-fsa-financial-compliance/eventType :jpn-fsa-financial-compliance/actorId :jpn-fsa-financial-compliance/isImmutable :jpn-fsa-financial-compliance/recordedAt])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An immutable audit record capturing a compliance-relevant event or decision within the FSA regulatory framework."))
+
+  (relation :jpn-fsa-financial-compliance/operatorObligations
+    (:from :jpn-fsa-financial-compliance/PaymentServiceOperator)
+    (:to :jpn-fsa-financial-compliance/RegulatoryObligation)
+    (:foreign-key :jpn-fsa-financial-compliance/entityId))
+
+  (relation :jpn-fsa-financial-compliance/assessmentFindings
+    (:from :jpn-fsa-financial-compliance/ComplianceAssessment)
+    (:to :jpn-fsa-financial-compliance/RegulatoryFinding)
+    (:foreign-key :jpn-fsa-financial-compliance/entityId))
+
+  (relation :jpn-fsa-financial-compliance/findingObligation
+    (:from :jpn-fsa-financial-compliance/RegulatoryFinding)
+    (:to :jpn-fsa-financial-compliance/RegulatoryObligation)
+    (:foreign-key :jpn-fsa-financial-compliance/entityId))
+
+  (relation :jpn-fsa-financial-compliance/policyAuditEntries
+    (:from :jpn-fsa-financial-compliance/GovernancePolicy)
+    (:to :jpn-fsa-financial-compliance/AuditLedgerEntry)
+    (:foreign-key :jpn-fsa-financial-compliance/entityId))
+
+  (relation :jpn-fsa-financial-compliance/operatorAuditTrail
+    (:from :jpn-fsa-financial-compliance/PaymentServiceOperator)
+    (:to :jpn-fsa-financial-compliance/AuditLedgerEntry)
+    (:foreign-key :jpn-fsa-financial-compliance/entityId))
+
+  (action :jpn-fsa-financial-compliance/initiate-compliance-assessment
+    (:target :jpn-fsa-financial-compliance/ComplianceAssessment)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new compliance assessment record for a payment service operator against their applicable regulatory obligations."))
+
+  (action :jpn-fsa-financial-compliance/record-regulatory-finding
+    (:target :jpn-fsa-financial-compliance/RegulatoryFinding)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Logs a new non-compliance finding against a specific regulatory obligation during an active assessment."))
+
+  (action :jpn-fsa-financial-compliance/resolve-regulatory-finding
+    (:target :jpn-fsa-financial-compliance/RegulatoryFinding)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks a previously identified regulatory finding as resolved after remediation has been verified."))
+
+  (action :jpn-fsa-financial-compliance/publish-governance-policy
+    (:target :jpn-fsa-financial-compliance/GovernancePolicy)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Publishes a new or updated governance policy from the Financial Regulatory Compliance Governor."))
+
+  (action :jpn-fsa-financial-compliance/append-audit-ledger-entry
+    (:target :jpn-fsa-financial-compliance/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Appends an immutable audit entry to the ledger recording a compliance-relevant event or decision."))
+
+)
